@@ -140,9 +140,15 @@ fn copy_dir_recursive(src: &Path, dest: &Path) -> std::io::Result<()> {
         if file_type.is_dir() {
             copy_dir_recursive(&entry.path(), &dest_path)?;
         } else if file_type.is_symlink() {
-            let target = std::fs::read_link(entry.path())?;
+            // `read_link` is only needed on the `unix` branch below — on
+            // other platforms (e.g. this build script cross-compiled for
+            // Windows) computing it would be dead code and trip clippy's
+            // unused-variable lint under `-D warnings`.
             #[cfg(unix)]
-            std::os::unix::fs::symlink(target, &dest_path)?;
+            {
+                let target = std::fs::read_link(entry.path())?;
+                std::os::unix::fs::symlink(target, &dest_path)?;
+            }
             #[cfg(not(unix))]
             std::fs::copy(entry.path(), &dest_path)?;
         } else {
