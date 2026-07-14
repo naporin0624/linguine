@@ -58,9 +58,9 @@ fn build_syphon() -> Result<(), String> {
 /// Tier 1: validates an operator-supplied `LINGUINE_SYPHON_FRAMEWORK_DIR`.
 ///
 /// Cargo resolves `.cargo/config.toml` env entries declared with
-/// `relative = true` to an absolute path (relative to the directory holding
-/// that config file, i.e. the consumer's project) before this build script
-/// ever runs — so in the common case `raw` is already absolute. Handle a
+/// `relative = true` to an absolute path (relative to the parent of the
+/// `.cargo/` directory, i.e. the consumer's project root) before this build
+/// script ever runs — so in the common case `raw` is already absolute. Handle a
 /// relative value anyway (e.g. hand-set in the shell outside that
 /// mechanism) by resolving it against the build script's working directory.
 fn resolve_env_framework_dir(raw: &str) -> Result<PathBuf, String> {
