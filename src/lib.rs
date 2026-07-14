@@ -5,9 +5,10 @@ mod error;
 mod frame;
 pub mod metrics;
 mod sender;
+pub mod syphon;
 
 pub use error::SendError;
 pub use frame::{BgraFrame, FrameError};
 pub use sender::TextureSender;
 
-// Platform backends (`syphon`, `spout`) are added in later stages.
+// The Spout (Windows) backend is added in a later stage.
