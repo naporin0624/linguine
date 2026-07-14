@@ -1,0 +1,24 @@
+[package]
+name = "linguine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/naporin0624/linguine"
+description = "Shared-texture sender bridges: Syphon (macOS) and Spout (Windows) behind one BGRA API"
+# Enables the DEP_LINGUINE_* build-script metadata channel; see build.rs and
+# downstream consumers that read DEP_LINGUINE_RPATH / DEP_LINGUINE_FRAMEWORK_DIR.
+links = "linguine"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+as_conversions = "deny"
+
+[dependencies]
+thiserror = "2"
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+libc = "0.2"
