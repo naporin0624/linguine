@@ -5,10 +5,10 @@ mod error;
 mod frame;
 pub mod metrics;
 mod sender;
+#[cfg(target_os = "windows")]
+pub mod spout;
 pub mod syphon;
 
 pub use error::SendError;
 pub use frame::{BgraFrame, FrameError};
 pub use sender::TextureSender;
-
-// The Spout (Windows) backend is added in a later stage.

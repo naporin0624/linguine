@@ -193,7 +193,56 @@ fn link_syphon_bridge(framework_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Compiles and links the Spout bridge. Filled in during Stage L4.
+/// Compiles and links the Spout bridge against the Spout2 SDK subset
+/// committed at `vendor/Spout2` (see `scripts/fetch-spout.sh` for how that
+/// subset is refreshed when the pinned tag bumps). Unlike Syphon (a dylib
+/// framework needing rpath), Spout2 links statically, so — unlike
+/// `build_syphon`'s `cargo::metadata=rpath=`/`framework_dir=` pair on the
+/// `links = "linguine"` channel — no metadata is published here; there is
+/// nothing downstream needs to locate at runtime.
 fn build_spout() -> Result<(), String> {
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map_err(|err| format!("CARGO_MANIFEST_DIR is not set: {err}"))?;
+    let crate_dir = Path::new(&manifest_dir);
+    let spout2 = crate_dir.join("vendor").join("Spout2");
+    let spout_dx = spout2.join("SpoutDirectX").join("SpoutDX");
+    let spout_gl = spout2.join("SpoutGL");
+
+    if !spout_dx.join("SpoutDX.cpp").exists() {
+        return Err(format!(
+            "Spout2 SDK not found at {} — checkout incomplete; the SDK subset is committed, so \
+             re-clone the repository, or run scripts/fetch-spout.sh to re-fetch it.",
+            spout2.display()
+        ));
+    }
+
+    println!("cargo:rerun-if-changed=cpp/spout_bridge.cpp");
+    println!("cargo:rerun-if-changed=cpp/spout_bridge.h");
+    println!("cargo:rerun-if-changed={}", spout2.display());
+
+    cc::Build::new()
+        .cpp(true)
+        .file("cpp/spout_bridge.cpp")
+        .file(spout_dx.join("SpoutDX.cpp"))
+        .file(spout_gl.join("SpoutDirectX.cpp"))
+        .file(spout_gl.join("SpoutSenderNames.cpp"))
+        .file(spout_gl.join("SpoutFrameCount.cpp"))
+        .file(spout_gl.join("SpoutUtils.cpp"))
+        .file(spout_gl.join("SpoutCopy.cpp"))
+        .file(spout_gl.join("SpoutSharedMemory.cpp"))
+        .include(&spout_dx)
+        .include(&spout_gl)
+        .include("cpp")
+        .flag("/EHsc")
+        .flag("/std:c++17")
+        .try_compile("spout_bridge")
+        .map_err(|err| format!("failed to compile cpp/spout_bridge.cpp: {err}"))?;
+
+    for lib in
+        ["d3d11", "dxgi", "user32", "gdi32", "shell32", "ole32", "comdlg32", "comctl32", "shlwapi"]
+    {
+        println!("cargo:rustc-link-lib={lib}");
+    }
+
     Ok(())
 }
