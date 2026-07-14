@@ -8,7 +8,7 @@ mod ffi;
 use std::ffi::CString;
 use std::ptr::NonNull;
 
-use crate::error::SendError;
+use crate::error::{SendError, SendStage};
 use crate::frame::BgraFrame;
 use crate::sender::TextureSender;
 
@@ -99,8 +99,12 @@ impl SyphonSender {
         if ok {
             Ok(())
         } else {
+            // The syphon bridge reports failure only as a boolean, so the
+            // failing stage is always the native send call itself; the finer
+            // staged codes exist only on the spout side (see spout_bridge.h).
             Err(SendError::SendFrame {
-                reason: "syphon_bridge_send_rgba_mode returned false".to_string(),
+                stage: SendStage::SendFailed,
+                detail: "syphon_bridge_send_rgba_mode returned false".to_string(),
             })
         }
     }

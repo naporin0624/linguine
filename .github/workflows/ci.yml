@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    # Cheap and automatic on every push/PR: ubuntu-latest bills at 1x, and
+    # the platform-specific sender modules (syphon/spout) are cfg'd out on
+    # Linux, so this only exercises the shared, platform-neutral code. The
+    # macOS/Windows workflows are the label-gated pre-merge confirmation for
+    # the native bridges (see macos.yml / windows.yml).
+    runs-on: ubuntu-latest
+    name: Lint & Test
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.96.1
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test
