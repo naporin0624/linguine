@@ -9,6 +9,6 @@ mod sender;
 pub mod spout;
 pub mod syphon;
 
-pub use error::SendError;
+pub use error::{SendError, SendStage};
 pub use frame::{BgraFrame, FrameError};
 pub use sender::TextureSender;

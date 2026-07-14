@@ -8,7 +8,7 @@ mod ffi;
 use std::ffi::CString;
 use std::ptr::NonNull;
 
-use crate::error::SendError;
+use crate::error::{SendError, SendStage};
 use crate::frame::BgraFrame;
 use crate::sender::TextureSender;
 
@@ -117,11 +117,7 @@ impl SpoutSender {
             )
         };
 
-        if rc == 0 {
-            Ok(())
-        } else {
-            Err(SendError::SendFrame { reason: describe_bridge_error(rc) })
-        }
+        if rc == 0 { Ok(()) } else { Err(bridge_send_error(rc)) }
     }
 }
 
@@ -142,19 +138,29 @@ impl Drop for SpoutSender {
 }
 
 /// Maps a `spout_bridge_send_bgra_mode` return code (see `spout_bridge.h`)
-/// to a message naming the failing stage, so a `SendError::SendFrame`
-/// reason reported from the field is enough to tell which part of the
-/// native bridge failed without reproducing on Windows hardware.
-fn describe_bridge_error(code: i32) -> String {
-    let stage = match code {
-        -1 => "bad arguments (null handle/pixels, zero width/height, or pitch < width*4)",
-        -2 => "bridge handle not initialized (DirectX11/sender setup incomplete)",
-        -3 => "staging texture allocation failed",
-        -4 => "Map() of the staging texture failed",
-        -5 => "the underlying SpoutDX send call failed",
-        _ => "unknown bridge error",
+/// to the failing `SendStage` plus a detail message, so callers can branch
+/// on the typed stage while a `SendError::SendFrame` reported from the
+/// field is still enough to tell which part of the native bridge failed
+/// without reproducing on Windows hardware.
+fn bridge_send_error(code: i32) -> SendError {
+    let (stage, explanation) = match code {
+        -1 => (
+            SendStage::BadArguments,
+            "bad arguments (null handle/pixels, zero width/height, or pitch < width*4)",
+        ),
+        -2 => (
+            SendStage::Uninitialized,
+            "bridge handle not initialized (DirectX11/sender setup incomplete)",
+        ),
+        -3 => (SendStage::StagingAlloc, "staging texture allocation failed"),
+        -4 => (SendStage::MapFailed, "Map() of the staging texture failed"),
+        -5 => (SendStage::SendFailed, "the underlying SpoutDX send call failed"),
+        other => (SendStage::Unknown(other), "unknown bridge error"),
     };
-    format!("spout_bridge_send_bgra_mode returned {code} ({stage})")
+    SendError::SendFrame {
+        stage,
+        detail: format!("spout_bridge_send_bgra_mode returned {code} ({explanation})"),
+    }
 }
 
 #[cfg(test)]
@@ -173,6 +179,28 @@ mod tests {
         assert_eq!(SendMode::StagingRowCopy.code(), 0);
         assert_eq!(SendMode::SendImage.code(), 1);
         assert_eq!(SendMode::StagingSse.code(), 2);
+    }
+
+    #[test]
+    fn bridge_codes_map_to_send_stages() {
+        let cases = [
+            (-1, SendStage::BadArguments),
+            (-2, SendStage::Uninitialized),
+            (-3, SendStage::StagingAlloc),
+            (-4, SendStage::MapFailed),
+            (-5, SendStage::SendFailed),
+            (-9, SendStage::Unknown(-9)),
+        ];
+
+        for (code, expected) in cases {
+            match bridge_send_error(code) {
+                SendError::SendFrame { stage, detail } => {
+                    assert_eq!(stage, expected);
+                    assert!(detail.contains(&format!("returned {code}")));
+                }
+                other => panic!("expected SendFrame for code {code}, got {other:?}"),
+            }
+        }
     }
 
     #[test]
