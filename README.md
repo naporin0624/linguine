@@ -5,7 +5,8 @@ macOS and Spout on Windows, behind one small `TextureSender` API.
 
 ## Status
 
-Early extraction in progress. macOS/Syphon backend lands first; Spout follows.
+Both backends are in: Syphon (macOS) and Spout (Windows), behind the shared
+`TextureSender` API.
 
 ## Provenance
 
@@ -32,6 +33,11 @@ hardware-verified fixes:
    git submodule update --init --recursive
    ./scripts/build-syphon.sh
    ```
+
+   The Spout bridge (Windows only) needs no separate build step: the SDK
+   subset it compiles against is committed at `vendor/Spout2` (pinned tag
+   2.007.017). `scripts/fetch-spout.sh` is a maintenance tool for bumping
+   that pin, not part of the normal build.
 
 3. Run the gates:
    ```bash
